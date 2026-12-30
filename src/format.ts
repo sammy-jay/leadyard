@@ -1,5 +1,6 @@
 // Turns moments into the short labels used on every screen, in the workspace's own time zone.
 import { local, zoneOf } from '../shared/time.ts';
+import { AV } from '../shared/leads.ts';
 
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 let zone = zoneOf('');
@@ -30,12 +31,16 @@ export function ago(at: number, o: { short?: boolean; clock?: boolean } = {}): s
   if (same(y)) return 'Yesterday' + (o.clock ? time : '');
   return l.d + ' ' + MONTH[l.mo - 1] + (o.clock ? time : '');
 }
-/** Initials and shape of an avatar: round for people and accounts, square for businesses. */
+/** Initials, colour and shape of an avatar: round for people and accounts, square for businesses. */
 export function av(name: string, ty?: string) {
   const n = name || '?',
     w = n.replace('@', '').split(/[ .]/).filter(Boolean),
     round = ty ? ['ppl', 'soc'].includes(ty) : n[0] === '@';
-  return { ini: ((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toUpperCase(), abg: '#ECE9F3', rad: round ? '50%' : '8px' };
+  return {
+    ini: ((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toUpperCase(),
+    abg: AV[(n.charCodeAt(0) + n.length * 3) % 6],
+    rad: round ? '50%' : '8px',
+  };
 }
 /** The same inside a sentence: “yesterday”, but still “28 Dec”. */
 export const agoIn = (at: number) => ago(at).replace(/^[A-Z]/, (x) => x.toLowerCase());

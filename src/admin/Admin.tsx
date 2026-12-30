@@ -19,6 +19,7 @@ import { Keys, Log, Messages } from './Desk';
 import { System } from './System';
 import { IC } from '../../shared/blocks.ts';
 import { ADMIN } from '../../shared/pages.ts';
+import { SECTION } from '../../shared/sections.ts';
 import './admin.css';
 
 type Gate =
@@ -34,10 +35,11 @@ const USERS =
   CARD = 'M3 6h18v12H3zM3 10h18M7 15h4',
   KEY = 'M8 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 12h9M18 12v4M21 12v3',
   SERVER = 'M4 4h16v7H4zM4 13h16v7H4zM8 7.500h.01M8 16.500h.01';
-const NAV: [string, [string, string][]][] = [
-  ['', [['', IC.reports]]],
+const NAV: [string, string, [string, string][]][] = [
+  ['', SECTION.home, [['', IC.reports]]],
   [
     'People',
+    SECTION.find,
 
     [
       ['customers', SHOP],
@@ -46,6 +48,7 @@ const NAV: [string, [string, string][]][] = [
   ],
   [
     'Money',
+    SECTION.close,
 
     [
       ['payments', CARD],
@@ -53,9 +56,10 @@ const NAV: [string, [string, string][]][] = [
       ['keys', KEY],
     ],
   ],
-  ['Support', [['messages', IC.mail]]],
+  ['Support', SECTION.reach, [['messages', IC.mail]]],
   [
     'Platform',
+    SECTION.account,
 
     [
       ['system', SERVER],
@@ -120,18 +124,23 @@ export function Admin() {
       'aria-current': (page || '') === to ? ('page' as const) : undefined,
     }),
     tabs = ['', 'customers', 'payments', 'messages'],
-    flat = NAV.flatMap(([, L]) => L.map(([k, icon]) => ({ k, icon })));
+    flat = NAV.flatMap(([, col, L]) => L.map(([k, icon]) => ({ k, icon, col }))),
+    sec = flat.find((x) => x.k === (page || ''))?.col || SECTION.home;
   return (
     <DeskContext value={desk}>
-      <div className="admin row app">
+      <div className="admin row app" style={{ ['--sec' as string]: sec }}>
         <aside className="side">
           <div className="brand">
             Leadyard<span>Admin</span>
           </div>
           <nav className="nav" aria-label="Admin">
-            {NAV.map(([group, items]) => (
+            {NAV.map(([group, col, items]) => (
               <div key={group} className="ng">
-                {group && <span className="gl">{group}</span>}
+                {group && (
+                  <span className="gl" style={{ color: col }}>
+                    {group}
+                  </span>
+                )}
                 {items.map(([k, icon]) => (
                   <a key={k} {...link(k)} className="it">
                     <Icon d={icon} />
@@ -208,14 +217,14 @@ export function Admin() {
                   .filter((x) => !tabs.includes(x.k))
                   .map((x) => (
                     <button key={x.k} type="button" onClick={() => go(x.k)} aria-current={page === x.k ? 'page' : undefined}>
-                      <span>
+                      <span style={{ background: x.col }}>
                         <Icon d={x.icon} size={19} />
                       </span>
                       {ADMIN[x.k]}
                     </button>
                   ))}
                 <button type="button" onClick={() => location.assign('/home')}>
-                  <span>
+                  <span style={{ background: SECTION.home }}>
                     <Icon d="M19 12H5M11 6l-6 6 6 6" size={19} />
                   </span>
                   Leave admin

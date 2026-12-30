@@ -1,3 +1,4 @@
+import { SECTION } from '../../shared/sections.ts';
 import type { App } from '../App';
 import { ctx, links } from './ctx';
 import { autoRows } from './automations';
@@ -84,16 +85,23 @@ export function home(app: App) {
           ? 'Nothing is waiting for you.'
           : 'Set up your workspace to start reaching customers.',
     flow: [
-      ['Saved leads', s.leads.length ? plural(st('New'), 'new one') : 'None yet', s.leads.length, 'lists'],
+      ['Saved leads', s.leads.length ? plural(st('New'), 'new one') : 'None yet', s.leads.length, 'lists', SECTION.keep],
       [
         'In automations',
         plural(s.autos.filter((a) => a.on).length, 'automation') + ' on',
         s.autos.reduce((n, a) => n + a.prog, 0),
         'autos',
+        SECTION.reach,
       ],
-      ['Unread replies', waiting ? 'Waiting for an answer' : 'Nothing waiting', waiting, 'inbox'],
-      ['Open deals', 'Not won or lost yet', s.deals.filter((d) => !['Won', 'Lost'].includes(d.stage)).length, 'deals'],
-    ].map(([name, text, n, k]) => ({ name, text, n, go: go(k) })),
+      ['Unread replies', waiting ? 'Waiting for an answer' : 'Nothing waiting', waiting, 'inbox', SECTION.reach],
+      [
+        'Open deals',
+        'Not won or lost yet',
+        s.deals.filter((d) => !['Won', 'Lost'].includes(d.stage)).length,
+        'deals',
+        SECTION.close,
+      ],
+    ].map(([name, text, n, k, bg]) => ({ name, text, n, bg, go: go(k) })),
     goal: s.mgoal,
     goalN: month,
     goalAria: month + ' of ' + s.mgoal + ' meetings',

@@ -21,6 +21,7 @@ export function Shell({ vm, screen }: { vm: ShellVM; screen: React.ReactNode }) 
     <>
       <div
         style={{
+          ['--sec' as string]: vm.sec,
           fontFamily: 'Inter, system-ui, sans-serif',
           color: '#161A22',
           fontSize: '14px',
@@ -106,8 +107,9 @@ export function Shell({ vm, screen }: { vm: ShellVM; screen: React.ReactNode }) 
                       <span
                         className="gl"
                         style={{
-                          fontSize: '12px',
-                          fontWeight: 500,
+                          fontFamily: 'Gabarito, Inter, sans-serif',
+                          fontSize: '14px',
+                          fontWeight: 600,
                           color: g.col,
                           padding: '2px 10px',
                         }}
@@ -119,7 +121,7 @@ export function Shell({ vm, screen }: { vm: ShellVM; screen: React.ReactNode }) 
                       <span
                         className="gl"
                         aria-hidden="true"
-                        style={{ height: '1px', width: '24px', background: '#3A334A', margin: '0 auto 6px' }}
+                        style={{ height: '3px', width: '16px', borderRadius: '2px', background: g.col, margin: '0 auto 6px' }}
                       />
                     )}
                     {g.items.map((n, i1) => (
@@ -212,7 +214,7 @@ export function Shell({ vm, screen }: { vm: ShellVM; screen: React.ReactNode }) 
                     style={{ display: 'block', height: '5px', background: '#4A4260', borderRadius: '3px' }}
                   >
                     <span
-                      style={{ display: 'block', height: '5px', width: vm.creditW, background: '#CFC9DC', borderRadius: '3px' }}
+                      style={{ display: 'block', height: '5px', width: vm.creditW, background: '#FFC83D', borderRadius: '3px' }}
                     />
                   </span>
                 </button>
@@ -307,7 +309,7 @@ export function Shell({ vm, screen }: { vm: ShellVM; screen: React.ReactNode }) 
                     height: '36px',
                     border: 0,
                     borderRadius: '50%',
-                    background: '#E6E2F0',
+                    background: '#FFB3D1',
                     color: '#1B1726',
                     font: 'inherit',
                     fontSize: '13px',
@@ -325,7 +327,7 @@ export function Shell({ vm, screen }: { vm: ShellVM; screen: React.ReactNode }) 
                   <nav className="more" aria-label="All pages">
                     {vm.rest.map((n) => (
                       <button key={n.name} type="button" onClick={n.go} aria-current={n.cur}>
-                        <span>
+                        <span style={{ background: n.col }}>
                           <Icon d={n.icon} size={19} />
                         </span>
                         {n.name}

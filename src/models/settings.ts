@@ -1,3 +1,4 @@
+import { SECTION } from '../../shared/sections.ts';
 import type { App } from '../App';
 import { ctx, icpPicks } from './ctx';
 import { saveFile } from '../api';
@@ -142,7 +143,7 @@ export function settings(app: App) {
       name: n,
       cur: s.sec === k ? ('page' as const) : undefined,
       w: s.sec === k ? 600 : 500,
-      bg: s.sec === k ? '#E9E5F2' : 'transparent',
+      bg: s.sec === k ? SECTION.account : 'transparent',
       go: () => set({ sec: k }),
     })),
     zones: TIMEZONES,

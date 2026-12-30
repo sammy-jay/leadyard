@@ -22,7 +22,7 @@ export function Home({ vm }: { vm: HomeVM }) {
       >
         <section aria-label="Summary" className="flow">
           {vm.flow.map((x, i0) => (
-            <button key={i0} type="button" className="c kpi" onClick={x.go}>
+            <button key={i0} type="button" className="c kpi" onClick={x.go} style={{ background: x.bg }}>
               <span>{x.name}</span>
               <strong>{x.n}</strong>
               <small>{x.text}</small>

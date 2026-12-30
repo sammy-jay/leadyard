@@ -1,3 +1,4 @@
+import { SECTION } from '../../shared/sections.ts';
 import type { App } from '../App';
 import { ctx, links } from './ctx';
 import { IC, PRICE } from '../../shared/blocks.ts';
@@ -55,20 +56,20 @@ export function shell(app: App) {
   /** The admin pages are a separate part of the site. */
   const open = (k: string) => (k === 'admin' ? () => location.assign('/admin') : go(k));
   const NAV: [string, string, [string, string, string, number?][]][] = [
-    ['', '#FFFFFF', [['Home', 'home', 'Your day at a glance']]],
+    ['', SECTION.home, [['Home', 'home', 'Your day at a glance']]],
     [
       'Find',
-      '#8F87A3',
+      SECTION.find,
       [
         ['Search', 'find', 'Look up new people and businesses'],
         ['Ready to buy', 'signals', 'People with a reason to buy now'],
         ['Import a list', 'enrich', 'Bring your own names and fill in the gaps'],
       ],
     ],
-    ['Keep', '#8F87A3', [['My leads', 'lists', 'Everyone you saved', s.leads.length]]],
+    ['Keep', SECTION.keep, [['My leads', 'lists', 'Everyone you saved', s.leads.length]]],
     [
       'Reach out',
-      '#8F87A3',
+      SECTION.reach,
       [
         ['Automations', 'autos', 'Messages that send themselves', s.autos.filter((a) => a.on).length],
         ['Inbox', 'inbox', 'Replies from every channel', waiting],
@@ -77,7 +78,7 @@ export function shell(app: App) {
     ],
     [
       'Close',
-      '#8F87A3',
+      SECTION.close,
       [
         ['Deals', 'deals', 'Track each sale until it is won', s.deals.filter((d) => !['Won', 'Lost'].includes(d.stage)).length],
         ['Reports', 'reports', 'What is working and what is not'],
@@ -85,7 +86,7 @@ export function shell(app: App) {
     ],
     [
       'Account',
-      '#8F87A3',
+      SECTION.account,
       [
         ['Billing', 'credits', 'Your plan, credits and payments'],
         ['Settings', 'settings', 'Team, voice, connections and more'],
@@ -108,8 +109,8 @@ export function shell(app: App) {
         count: s.wide && c ? c : '',
         dot: !s.wide && !!c && ['inbox', 'tasks'].includes(k),
         cur: on ? ('page' as const) : undefined,
-        bg: on ? '#3A334A' : 'transparent',
-        ink: on ? '#FFFFFF' : '#CFC9DC',
+        bg: on ? col : 'transparent',
+        ink: on ? '#1B1726' : '#DDD8E8',
         w: on ? 600 : 500,
         go: open(k),
       };
@@ -117,11 +118,12 @@ export function shell(app: App) {
   }));
   // On a phone the four places people go most are always in reach, and the rest are one tap away.
   const MAIN = ['home', 'find', 'lists', 'inbox'],
-    flat = NAV.flatMap(([, , items]) =>
+    flat = NAV.flatMap(([, col, items]) =>
       items.map(([n, k, , c]) => ({
         k,
         name: n,
         icon: IC[k],
+        col,
         n: c || 0,
         cur: v === k || (k === 'autos' && v === 'build') ? ('page' as const) : undefined,
         go: open(k),
@@ -132,6 +134,8 @@ export function shell(app: App) {
   const gq = s.gq.trim().toLowerCase();
 
   return {
+    /** The colour of the section that is open. */
+    sec: flat.find((x) => x.cur)?.col || SECTION.home,
     tabs: MAIN.map((k) => flat.find((x) => x.k === k)!).map((x) => ({ ...x, n: x.k === 'inbox' ? x.n : 0 })),
     rest: flat.filter((x) => !MAIN.includes(x.k)),
     more,

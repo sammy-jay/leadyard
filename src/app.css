@@ -252,8 +252,7 @@ select:focus-visible {
 .band {
   padding: 18px 24px;
   color: #1b1726;
-  background: #fff;
-  border-bottom: 1px solid #dce0e7;
+  background: var(--sec);
 }
 .band > div:first-child {
   min-width: 0;
@@ -268,8 +267,17 @@ select:focus-visible {
 }
 .band p {
   margin: 3px 0 0;
-  color: #5a6272;
   max-width: 80ch;
+}
+.band .i {
+  background: #fff;
+  border-color: #1b1726;
+}
+.band .qk {
+  background: rgba(255, 255, 255, 0.55);
+}
+.band .qk:hover {
+  background: #fff;
 }
 /* Only on the public pages. */
 .lift {
@@ -641,7 +649,7 @@ a.b,
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: #efedf6;
+  background: color-mix(in srgb, var(--sec) 40%, #fff);
   display: grid;
   place-items: center;
   color: #1b1726;
@@ -786,10 +794,13 @@ form:not(:focus-within) .gfirst {
     gap: 3px;
     position: relative;
   }
-  .nmob button[aria-current],
   .nmob button[aria-expanded='true'] {
     background: #3a334a;
     color: #fff;
+  }
+  .nmob button[aria-current] {
+    background: var(--sec);
+    color: #1b1726;
   }
   .nmob i {
     position: absolute;
@@ -806,6 +817,10 @@ form:not(:focus-within) .gfirst {
     font-style: normal;
     font-weight: 700;
     text-align: center;
+  }
+  .nmob button[aria-current] i {
+    background: #1b1726;
+    color: #fff;
   }
   .shade {
     display: block;
@@ -1037,12 +1052,14 @@ form:not(:focus-within) .gfirst {
   flex-direction: column;
   gap: 2px;
 }
+.kpi {
+  border-color: transparent;
+}
 .kpi:hover {
-  border-color: #aeb6c4;
+  border-color: #1b1726;
 }
 .kpi span,
 .kpi small {
-  color: #5a6272;
   font-size: 13px;
 }
 .kpi strong,
