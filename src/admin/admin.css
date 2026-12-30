@@ -1,0 +1,814 @@
+/* The admin pages. Colours, cards, tables and the phone menu come from app.css and phone.css. */
+.admin {
+  font-family: Inter, system-ui, sans-serif;
+  color: #161a22;
+  font-size: 14px;
+  line-height: 1.45;
+  min-height: 100vh;
+}
+.admin.row {
+  display: flex;
+}
+.admin .main {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.admin main {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.admin .side {
+  width: 240px;
+  flex: none;
+  box-sizing: border-box;
+  background: #1b1726;
+  color: #cfc9dc;
+  padding: 12px 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.admin .brand {
+  font-family: Gabarito, Inter, sans-serif;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  color: #fff;
+  padding: 3px 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.admin .brand span {
+  font:
+    600 12px/1 Inter,
+    sans-serif;
+  letter-spacing: 0;
+  background: #3a334a;
+  color: #ddd8e8;
+  border-radius: 6px;
+  padding: 5px 7px;
+}
+.admin .nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.admin .ng {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.admin .gl {
+  color: #8f87a3;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 10px;
+}
+.admin .it,
+.admin .back {
+  color: #ddd8e8;
+  text-decoration: none;
+  font-weight: 500;
+  border-radius: 9px;
+  min-height: 37px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.admin .it span {
+  flex-grow: 1;
+}
+.admin .it b {
+  background: #ff9b7a;
+  color: #1b1726;
+  border-radius: 9px;
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.admin .it:hover,
+.admin .back:hover {
+  background: #3a334a;
+  color: #fff;
+}
+.admin .it[aria-current] {
+  background: #3a334a;
+  color: #fff;
+  font-weight: 600;
+}
+.admin .back {
+  margin-top: auto;
+}
+.admin .top {
+  padding: 9px 20px;
+  border-bottom: 1px solid #dce0e7;
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  background: #fff;
+}
+.admin .top form {
+  flex: 1 1 260px;
+  max-width: 520px;
+  margin-right: auto;
+}
+.admin .top .i {
+  background: #f5f3fa;
+  border-color: #dce0e7;
+}
+.admin .who {
+  color: #5a6272;
+}
+.admin .body {
+  background: #f5f3fa;
+  flex-grow: 1;
+  padding: 20px;
+}
+.admin .body,
+.admin .stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.admin .body .body {
+  padding: 0;
+}
+.admin .old {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.admin .cust {
+  background: #ffc83d;
+}
+.admin .cust h1 {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.admin .cust p {
+  overflow-wrap: anywhere;
+}
+.admin .cust .wr {
+  align-self: flex-end;
+}
+
+/* ---- Filters ---- */
+.admin .flt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin .flt select {
+  width: auto;
+}
+.admin .flt .find {
+  flex: 0 1 300px;
+}
+.admin .flt .end {
+  margin-left: auto;
+}
+.admin .picks {
+  display: flex;
+  gap: 6px;
+}
+.admin .picks [aria-pressed='true'] {
+  background: #1b1726;
+  border-color: #1b1726;
+  color: #fff;
+}
+
+/* ---- Numbers ---- */
+.admin .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  background: #fff;
+  border: 1px solid #dce0e7;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.admin .tile {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* The lines between the numbers, also when they wrap. */
+  box-shadow:
+    1px 0 #e4e7ed,
+    0 1px #e4e7ed;
+}
+.admin .tile strong {
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.admin .tile.hero {
+  grid-column: span 2;
+}
+.admin .tile.hero strong {
+  font-size: 48px;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+.admin .tl {
+  color: #414959;
+  font-weight: 500;
+}
+.admin .td {
+  color: #5a6272;
+  font-size: 13px;
+}
+
+/* ---- Cards ---- */
+.admin .ac {
+  min-width: 0;
+}
+.admin .ach {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 8px;
+  min-height: 30px;
+}
+.admin .ac h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.admin .pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 18px;
+}
+.admin .quiet,
+.admin .fine {
+  margin: 0;
+  color: #5a6272;
+  padding: 6px 20px 20px;
+}
+.admin .fine {
+  font-size: 13px;
+  padding: 10px 20px 16px;
+}
+.admin .warn {
+  margin: 0;
+  background: #fff6da;
+  border: 1px solid #efdc9c;
+  border-radius: 12px;
+  padding: 12px 18px;
+}
+.admin .lines,
+.admin .todo,
+.admin .bars {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 8px;
+}
+.admin .lines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 20px;
+  border-top: 1px solid #eef0f4;
+}
+.admin .lines li:first-child {
+  border-top: 0;
+}
+.admin .lines li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin .lines b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+  flex: none;
+  max-width: 55%;
+}
+.admin .lines li > .wr,
+.admin .lines li > .b,
+.admin .lines li > .pill {
+  flex: none;
+}
+.admin small {
+  display: block;
+  font-size: 13px;
+  color: #5a6272;
+  overflow-wrap: anywhere;
+}
+.admin .bad {
+  color: #a12626;
+}
+.admin .todo button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #eef0f4;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.admin .todo li:first-child button {
+  border-top: 0;
+}
+.admin .todo button:hover {
+  background: #f4f5f8;
+}
+.admin .todo span {
+  color: #5a6272;
+  font-size: 20px;
+  line-height: 1;
+}
+.admin .pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+}
+.admin .pager span {
+  margin-right: auto;
+  color: #5a6272;
+}
+.admin .del {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 20px 18px;
+}
+.admin .del p {
+  margin: 0;
+  color: #414959;
+}
+.admin .b.red {
+  color: #a12626;
+  border-color: #dba9a9;
+}
+.admin .memo {
+  padding: 4px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.admin .msg {
+  padding: 16px 20px 18px;
+}
+.admin .msg p {
+  margin: 10px 0 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 80ch;
+}
+
+/* ---- Tables ---- */
+.admin .t.roomy td {
+  height: 52px;
+}
+.admin .t.roomy td:first-child,
+.admin .t.roomy th:first-child {
+  padding-left: 20px;
+}
+.admin .t.roomy td:last-child,
+.admin .t.roomy th:last-child {
+  padding-right: 20px;
+}
+.admin .t.roomy tr:last-child td {
+  border-bottom: 0;
+}
+.admin .ac > .t.roomy:first-child th:first-child {
+  border-top-left-radius: 11px;
+}
+.admin .ac > .t.roomy:first-child th:last-child {
+  border-top-right-radius: 11px;
+}
+.admin .duo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.admin .nm {
+  font: inherit;
+  font-weight: 600;
+  color: #161a22;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.admin .nm:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.admin .b6 {
+  font-weight: 600;
+}
+.admin .nw {
+  white-space: nowrap;
+}
+.admin .vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.admin .pill {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: #eceef2;
+  color: #3a4150;
+}
+.admin .pill.green {
+  background: #d8f3e6;
+  color: #0d5c3b;
+}
+.admin .pill.red {
+  background: #fbdfdc;
+  color: #8a1f1f;
+}
+.admin .pill.amber {
+  background: #ffeebd;
+  color: #6a4b00;
+}
+.admin .pill.purple {
+  background: #e8e0ff;
+  color: #47318f;
+}
+
+/* ---- Charts ---- */
+.admin .chart {
+  position: relative;
+  padding: 14px 20px 12px;
+  height: 200px;
+  box-sizing: border-box;
+}
+.admin .grid {
+  position: absolute;
+  left: 64px;
+  right: 20px;
+  top: 14px;
+  bottom: 34px;
+}
+.admin .grid span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid #e9ecf1;
+}
+.admin .grid span:last-child {
+  border-color: #8b94a5;
+}
+.admin .grid i {
+  position: absolute;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  font-style: normal;
+  font-size: 12px;
+  color: #5a6272;
+  font-variant-numeric: tabular-nums;
+}
+.admin .cols {
+  position: absolute;
+  left: 64px;
+  right: 20px;
+  top: 14px;
+  bottom: 34px;
+  display: flex;
+}
+.admin .cols button {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0 1px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.admin .cols span {
+  display: block;
+  width: 100%;
+  max-width: 24px;
+  background: #dd4f27;
+  border-radius: 4px 4px 0 0;
+}
+.admin .cols button:hover span,
+.admin .cols button:focus-visible span {
+  background: #b53b18;
+}
+.admin .cols button:hover,
+.admin .cols button:focus-visible {
+  background: #f5f3fa;
+}
+.admin .ticks {
+  position: absolute;
+  left: 64px;
+  right: 20px;
+  bottom: 10px;
+  height: 18px;
+  display: flex;
+  font-size: 12px;
+  color: #5a6272;
+}
+.admin .ticks span {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+}
+.admin .ticks i {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-style: normal;
+}
+.admin .ticks span:last-child i {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.admin .tip {
+  position: absolute;
+  z-index: 5;
+  transform: translateX(-50%);
+  background: #1b1726;
+  color: #cfc9dc;
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 13px;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+}
+.admin .tip strong {
+  display: block;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+.admin .scroll {
+  max-height: 260px;
+  overflow: auto;
+}
+.admin .scroll th {
+  position: sticky;
+  top: 0;
+}
+.admin .scroll th:first-child,
+.admin .scroll td:first-child {
+  padding-left: 20px;
+}
+.admin .scroll th:last-child,
+.admin .scroll td:last-child {
+  padding-right: 20px;
+}
+.admin .bars {
+  padding: 4px 20px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px 12px;
+}
+.admin .bars li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.admin .bars .tr {
+  height: 16px;
+}
+.admin .bars i {
+  display: block;
+  height: 16px;
+  background: #dd4f27;
+  border-radius: 0 4px 4px 0;
+}
+.admin .bars b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---- Before you are in ---- */
+.admin.door {
+  background: #c3b1ff;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  box-sizing: border-box;
+}
+.admin.door section,
+.admin.door form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.admin.door section {
+  background: #fff;
+  border-radius: 18px;
+  padding: 28px;
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+}
+.admin.door .brand {
+  color: #1b1726;
+  padding: 0;
+}
+.admin.door h1 {
+  margin: 0;
+  font-family: Gabarito, Inter, sans-serif;
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.admin.door p {
+  margin: 0;
+  font-size: 16px;
+  color: #414959;
+}
+.admin.door label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.admin.door code {
+  background: #f0f1f4;
+  border-radius: 8px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.admin.door .b {
+  min-height: 44px;
+  align-self: flex-start;
+}
+.admin.door .bad:empty {
+  display: none;
+}
+.toast.say {
+  position: fixed;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  font:
+    500 14px/1.45 Inter,
+    sans-serif;
+}
+.toast.say span {
+  background: #161a22;
+  color: #fff;
+  border-radius: 9px;
+  padding: 12px 18px;
+  margin: 0 16px;
+}
+
+@media (min-width: 1100px) {
+  .admin .t.roomy .duo {
+    min-width: 270px;
+  }
+}
+@media (max-width: 860px) {
+  .admin .body {
+    padding: 14px 12px;
+  }
+  .admin .cust {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .admin .cust .wr {
+    align-self: stretch;
+  }
+  .admin .cust .wr .b {
+    flex: 1 1 0;
+    padding: 5px 8px;
+  }
+  .admin .cust .qk {
+    align-self: flex-start;
+  }
+  .admin .flt .find {
+    flex: 1 1 100%;
+    order: -1;
+  }
+  .admin .flt select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .admin .flt .end {
+    flex: 1 1 100%;
+  }
+  .admin .picks {
+    flex: 1 1 100%;
+  }
+  .admin .picks .b {
+    flex: 1 1 0;
+    padding: 5px 4px;
+  }
+  .admin .tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+  .admin .tile {
+    padding: 12px 14px;
+  }
+  .admin .tile strong {
+    font-size: 22px;
+  }
+  .admin .tile.hero strong {
+    font-size: 40px;
+  }
+  .admin .tiles:not(:has(.hero)) .tile:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+  .admin .ach,
+  .admin .lines li,
+  .admin .todo button,
+  .admin .pager,
+  .admin .msg {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .admin .t.roomy td:first-child,
+  .admin .t.roomy td:last-child {
+    padding: 0;
+  }
+  .admin .t.roomy td {
+    height: auto;
+  }
+  .admin .t.roomy .mw {
+    font-size: 14px;
+  }
+  .admin .am {
+    font-weight: 600;
+    flex: 1 1 40%;
+  }
+  .admin .lines.wide li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin .del {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .admin .chart {
+    padding: 14px 12px;
+  }
+  .admin .grid,
+  .admin .cols,
+  .admin .ticks {
+    left: 54px;
+    right: 14px;
+  }
+  .admin .ticks span:last-child i {
+    right: -8px;
+  }
+  /* A list row on a phone: the name with its pill or button, then everything else on the next line. */
+  .admin .t.roomy tbody tr:before {
+    content: '';
+    flex: 1 1 100%;
+    margin-top: -6px;
+  }
+  .admin .t.roomy .m1 {
+    flex-basis: calc(100% - 165px);
+  }
+  .admin .t.roomy .how {
+    flex: 1 1 calc(100% - 140px);
+  }
+}
+/* Dialogs and messages stand beside the page, not in it, so they take their look from here. */
+body:has(.admin) {
+  font-family: Inter, system-ui, sans-serif;
+  color: #161a22;
+  font-size: 14px;
+  line-height: 1.45;
+  background: #f3f2f9;
+}
