@@ -21,8 +21,10 @@ const answer = async (req: Request): Promise<Response> => {
   if (!shared.leadyard && (process.env.ON_VERCEL || process.env.VERCEL))
     await start().catch((e: Error) => {
       console.error('Leadyard did not start:', e.message);
-      // What the database said is for the log only.
-      why = e.message.split(' It said:')[0];
+      // Only what we wrote ourselves is shown. The rest is for the log.
+      why = /^(Set|MongoDB|Several|Another) /.test(e.message)
+        ? e.message.split(' It said:')[0]
+        : 'Leadyard could not start. The reason is in the Vercel log.';
     });
   const running = shared.leadyard;
   if (!running) return Response.json({ error: why }, { status: 503 });

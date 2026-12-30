@@ -13,19 +13,8 @@ const config: NextConfig = {
   outputFileTracingIncludes: {
     '/**': ['./.demo/*', './node_modules/.pnpm/@duckdb+node-bindings-*/node_modules/@duckdb/node-bindings-*/*'],
   },
-  // Never part of what is put online.
-  outputFileTracingExcludes: {
-    '/**': [
-      './data/**',
-      './node_modules/.pnpm/@duckdb+node-bindings-*musl*/**',
-      './.env*',
-      './tests/**',
-      './src/**',
-      './.git/**',
-      './.next*/cache/**',
-      './*.md',
-    ],
-  },
+  // The same engine for another kind of Linux. Careful here: a rule such as "data/**" also hits folders inside packages.
+  outputFileTracingExcludes: { '/**': ['./node_modules/.pnpm/@duckdb+node-bindings-*musl*/**'] },
   poweredByHeader: false,
   agentRules: false,
   experimental: { agentUpgrade: false },
