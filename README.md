@@ -214,6 +214,19 @@ The website form of each workspace is at `/f/<form key>`. It can be shown in a f
 
 Run one process only. Automations, limits and live updates live in that process. **That rules out Vercel and other serverless hosting**, where a server is started for each request and stopped again.
 
+### On Render
+
+[render.yaml](render.yaml) describes the server: always on, with a small disk. Render bills for both.
+
+1. In MongoDB Atlas, switch on backups. If you use Leadyard on your own computer as well, give that copy a database of its own, for example `/leadyard-dev` at the end of its `MONGODB_URI`. Only one server can use a database.
+2. In the Render dashboard choose **New**, **Blueprint**, and this repository. Fill in the values it asks for. Take the same `APP_SECRET` as before if the database already has accounts in it. Leave a key empty if you do not have it yet.
+3. Open the service, **Connect**, **Outbound**, and add those address ranges in Atlas under **Network Access**. Then deploy again.
+4. Open `/healthz` at the new address. It says `"database":"connected"` when all is well.
+5. Enter `/hooks/paystack` and `/hooks/stripe` at the new address in Paystack and Stripe.
+6. With a domain of your own, add it in Render and set `APP_URL` to it, starting with `https://`. Until then the `onrender.com` address is used.
+
+The rest of `.env.example`, such as the company details, can be added under **Environment**.
+
 ## Where things are
 
 | Folder        | What is in it                                                 |

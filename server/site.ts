@@ -44,7 +44,8 @@ export const priceList = () =>
   ) as PriceList;
 export const facts = (): Site => ({ ...company(), prices: priceList() });
 /** The address people use, without a slash at the end. */
-export const address = () => (e('APP_URL') || `http://localhost:${e('PORT') || 3000}`).replace(/\/$/, '');
+export const address = () =>
+  (e('APP_URL') || e('RENDER_EXTERNAL_URL') || `http://localhost:${e('PORT') || 3000}`).replace(/\/$/, '');
 
 /** The name in a MongoDB address. Without one the driver says "test", which is nobody's intention. */
 export const dbName = (uri: string) => decodeURIComponent(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]+)/.exec(uri)?.[1] || 'leadyard');

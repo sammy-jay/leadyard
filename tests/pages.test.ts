@@ -131,6 +131,22 @@ test('the API answers behind Next.js: cookies, live updates, downloads, webhooks
   assert.ok(demo.catalog.ppl.length > 10);
 });
 
+test('a request without a length is read like any other', async () => {
+  const send = (at: string, method: string, body?: string) =>
+    new Promise<number>((ok, no) => {
+      const r = http.request(
+        url + at,
+        { method, agent: false, headers: { 'content-type': 'application/json', origin: url, 'transfer-encoding': 'chunked' } },
+        (x) => x.resume().on('end', () => ok(x.statusCode!)),
+      );
+      r.on('error', no).end(body);
+    });
+  assert.equal(await send('/api/auth/login', 'POST', JSON.stringify({ email: 'nobody@one.example', pass: 'password-1' })), 401);
+  assert.equal(await send('/hooks/paystack', 'POST', '{}'), 401);
+  assert.equal(await send('/api/auth/login', 'POST', JSON.stringify({ email: 'x'.repeat(5 * 2 ** 20) })), 413);
+  assert.equal((await fetch(url + '/f/x', { method: 'OPTIONS' })).status, 204);
+});
+
 test('nobody gets around the limits by lying about their address', async () => {
   const go = (i: number) =>
     new Promise<number>((ok) => {

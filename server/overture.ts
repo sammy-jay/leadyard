@@ -1,10 +1,14 @@
 // Local businesses from Overture Maps (overturemaps.org): free, open data that may be used in a paid product.
 // The first search in a city downloads that city once, which takes a few seconds. After that it is read from DATA_DIR/places.
 import fs from 'node:fs';
+import { totalmem } from 'node:os';
 import path from 'node:path';
 import type { DuckDBConnection } from '@duckdb/node-api';
 import { DATA_DIR } from './env.ts';
 import { OVERTURE, PLACES } from '../shared/places.ts';
+
+/** A third of the memory this server may use, so a small one keeps enough for everything else. */
+const MEMORY = Math.min(1024, Math.max(128, Math.floor((process.constrainedMemory() || totalmem()) / 3 / 2 ** 20)));
 
 const DIR = path.join(DATA_DIR, 'places'),
   INDEX = 'https://stac.overturemaps.org/',
@@ -33,8 +37,8 @@ const duck = () =>
     fs.mkdirSync(DIR, { recursive: true });
     const { DuckDBInstance } = await import('@duckdb/node-api'),
       db = await DuckDBInstance.create(':memory:', {
-        memory_limit: '1GB',
-        threads: '4',
+        memory_limit: MEMORY + 'MB',
+        threads: MEMORY < 512 ? '2' : '4',
         extension_directory: path.join(DIR, 'engine'),
         temp_directory: path.join(DIR, 'tmp'),
       });

@@ -1,0 +1,56 @@
+# Puts Leadyard online at Render: dashboard.render.com, New, Blueprint, then this repository.
+# Render asks for every value marked "sync: false". What each one means is in .env.example.
+services:
+  - type: web
+    name: leadyard
+    runtime: node
+    # The smallest server that is always on, can send email and can have a disk. The next size up is 1c-2g.
+    plan: 0.5c-512mb
+    region: frankfurt
+    branch: main
+    buildCommand: npx --yes pnpm@12.4.1 install --frozen-lockfile --prod=false && node server/next.mjs build
+    startCommand: node server/next.mjs start
+    healthCheckPath: /healthz
+    # Business listings that were downloaded, and system emails that could not be sent.
+    # A disk also makes Render stop the old server before it starts the new one. Only one may use the database.
+    disk:
+      name: data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.21.0
+      - key: TRUST_PROXY
+        value: 'on'
+      - key: PACK_CURRENCY
+        value: NGN
+      - key: SMTP_PORT
+        value: '587'
+      - key: MONGODB_URI
+        sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: HUNTER_API_KEY
+        sync: false
+      - key: APIFY_TOKEN
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
