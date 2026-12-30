@@ -5,11 +5,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { MongoClient } from 'mongodb';
-import type { ChangeStream, ChangeStreamDocument, ClientBulkWriteModel, Collection, Db, Document } from 'mongodb';
+import type { ChangeStream, ChangeStreamDocument, ClientBulkWriteModel, ClientSession, Collection, Db, Document } from 'mongodb';
 import { all, db, get, onWrite, run, TABLES, tx, watchWrites } from './db.ts';
 import type { Table } from './db.ts';
-import { DATA_DIR, env } from './env.ts';
+import { DATA_DIR, VERCEL, env } from './env.ts';
 import { dbName } from './site.ts';
+import { closeShared, openShared } from './share.ts';
+import type { Op } from './share.ts';
+import { sharing } from './turns.ts';
 
 type Doc = any;
 type Row = Record<string, any>;
@@ -78,6 +81,7 @@ const alive = (pid: number) => {
     return (e as NodeJS.ErrnoException).code === 'EPERM';
   }
 };
+let taken = false;
 /** Two servers working on their own copies would undo each other's changes, so only one may hold the database. */
 async function takeLock() {
   await lock.updateOne({ _id: 'server' }, { $setOnInsert: { owner: null } }, { upsert: true });
@@ -96,9 +100,9 @@ async function takeLock() {
               ],
             }),
       },
-      [{ $set: { ...me, beat: '$$NOW' } }],
+      [{ $set: { ...me, turns: false, beat: '$$NOW' } }],
     );
-    if (r.matchedCount) return;
+    if (r.matchedCount) return void (taken = true);
     if (!i) console.log('Another Leadyard server is using this database. Waiting for it to stop…');
     if (i > 45)
       throw new Error(
@@ -109,7 +113,6 @@ async function takeLock() {
 }
 
 // ---- Writing changes back ----
-type Op = { table: string; id: any; doc: Doc | null };
 let wanted = 0,
   done = 0,
   busy = false,
@@ -132,38 +135,48 @@ function take(): { n: number; ops: Op[] } {
   db.exec('DELETE FROM _dirty');
   return { n: wanted, ops };
 }
+async function put(ops: Op[], session?: ClientSession) {
+  if (quick && ops.length)
+    await client!.bulkWrite(
+      ops.map((o): ClientBulkWriteModel<Record<string, Document>> =>
+        o.doc
+          ? {
+              name: 'replaceOne',
+              namespace: base.databaseName + '.' + o.table,
+              filter: { _id: o.id },
+              replacement: o.doc,
+              upsert: true,
+            }
+          : { name: 'deleteOne', namespace: base.databaseName + '.' + o.table, filter: { _id: o.id } },
+      ),
+      { session, ordered: false },
+    );
+  else
+    for (const [table, L] of Map.groupBy(ops, (o) => o.table))
+      await base.collection<Doc>(table).bulkWrite(
+        L.map((o) =>
+          o.doc
+            ? { replaceOne: { filter: { _id: o.id }, replacement: o.doc, upsert: true } }
+            : { deleteOne: { filter: { _id: o.id } } },
+        ),
+        { session, ordered: false },
+      );
+}
 async function write(ops: Op[]) {
   const session = whole ? client!.startSession() : undefined,
     mine = { _id: 'server', owner: me.owner };
   try {
     session?.startTransaction();
-    const l = await lock.updateOne(mine, [{ $set: { beat: '$$NOW' } }], { session });
+    // The number tells servers that share this database to read everything again.
+    const l = await lock.updateOne(
+      mine,
+      [{ $set: { beat: '$$NOW', n: { $add: [{ $ifNull: ['$n', 0] }, ops.length ? 1 : 0] } } }],
+      {
+        session,
+      },
+    );
     if (!l.matchedCount) throw new Lost('Another server took over this database.');
-    if (quick && ops.length)
-      await client!.bulkWrite(
-        ops.map((o): ClientBulkWriteModel<Record<string, Document>> =>
-          o.doc
-            ? {
-                name: 'replaceOne',
-                namespace: base.databaseName + '.' + o.table,
-                filter: { _id: o.id },
-                replacement: o.doc,
-                upsert: true,
-              }
-            : { name: 'deleteOne', namespace: base.databaseName + '.' + o.table, filter: { _id: o.id } },
-        ),
-        { session, ordered: false },
-      );
-    else
-      for (const [table, L] of Map.groupBy(ops, (o) => o.table))
-        await base.collection<Doc>(table).bulkWrite(
-          L.map((o) =>
-            o.doc
-              ? { replaceOne: { filter: { _id: o.id }, replacement: o.doc, upsert: true } }
-              : { deleteOne: { filter: { _id: o.id } } },
-          ),
-          { session, ordered: false },
-        );
+    await put(ops, session);
     await session?.commitTransaction();
   } catch (e) {
     if (session?.inTransaction()) await session.abortTransaction().catch(() => {});
@@ -202,7 +215,7 @@ async function pump() {
 export const down = () => failing > 0;
 /** Waits until every change made so far is in MongoDB. False when that takes too long. */
 export function saved(ms = 12000): Promise<boolean> {
-  if (!client || done >= wanted) return Promise.resolve(true);
+  if (sharing() || !client || done >= wanted) return Promise.resolve(true);
   const n = wanted;
   return new Promise((ok) => {
     const t = setTimeout(() => ok(false), ms);
@@ -308,16 +321,20 @@ async function load() {
 export async function openStore() {
   if (env.mongo === 'off') return;
   let uri = env.mongo;
+  if (!uri && VERCEL)
+    throw new Error('Set MONGODB_URI in the Vercel project, under Settings, Environment Variables. Then deploy again.');
   if (!uri) {
     const { localMongo } = await import('./localdb.ts');
     ({ uri, stop: stopLocal } = await localMongo(path.join(DATA_DIR, 'mongo'), env.mongoPort));
   }
-  client = new MongoClient(uri, { appName: 'leadyard', serverSelectionTimeoutMS: 8000, socketTimeoutMS: 45000, maxPoolSize: 5 });
+  client = new MongoClient(uri, { appName: 'leadyard', serverSelectionTimeoutMS: 8000, socketTimeoutMS: 45000, maxPoolSize: 10 });
   try {
     await client.connect();
   } catch (e) {
     throw new Error(
-      'MongoDB cannot be reached. Check MONGODB_URI in .env, and with Atlas also "Network Access". It said: ' +
+      (VERCEL
+        ? 'MongoDB cannot be reached. In Atlas, Network Access has to allow 0.0.0.0/0, because Vercel has no fixed address. Then check MONGODB_URI. It said: '
+        : 'MongoDB cannot be reached. Check MONGODB_URI in .env, and with Atlas also "Network Access". It said: ') +
         (e as Error).message,
     );
   }
@@ -328,6 +345,13 @@ export async function openStore() {
   quick = hello.maxWireVersion >= 25;
   if (!whole)
     console.warn('This MongoDB is not a replica set, so a power cut can leave half a change behind. Atlas always is one.');
+  if (env.shared || (whole && (await lock.findOne({ _id: 'server' }))?.shared)) {
+    if (!whole) throw new Error('Several servers can only share a MongoDB that is a replica set. Atlas always is one.');
+    watchWrites();
+    await openShared({ client, base, lock, owner: me, take: () => take().ops, put, toRow });
+    console.log(`MongoDB: connected, database "${base.databaseName}", shared with other servers`);
+    return;
+  }
   await takeLock();
   const since = (await base.command({ ping: 1 })).operationTime;
   const n = await load();
@@ -356,7 +380,8 @@ export async function closeStore() {
   clearInterval(beat);
   await stream?.close().catch(() => {});
   if (!(await saved(8000))) console.error('Some changes could not be saved, because MongoDB does not answer.');
-  await lock.updateOne({ _id: 'server', owner: me.owner }, { $set: { owner: null } }).catch(() => {});
+  closeShared();
+  if (taken) await lock.updateOne({ _id: 'server', owner: me.owner }, { $set: { owner: null } }).catch(() => {});
   await client.close().catch(() => {});
   client = null;
   await stopLocal?.();

@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { env } from './env.ts';
+import { away } from './turns.ts';
 import { countAi, workingFor } from './usage.ts';
 import { get } from './db.ts';
 import type { Settings } from './workspace.ts';
@@ -22,16 +23,18 @@ async function ask<T extends z.ZodType>(
   const ws = workingFor();
   if (ws && get('SELECT paused FROM workspaces WHERE id=?', ws)?.paused) return null;
   try {
-    client ||= new Anthropic({ timeout: 90_000, maxRetries: 2 });
-    const r = await client.beta.messages.parse({
-      model: env.aiModel,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort, format: betaZodOutputFormat(schema) },
-      system,
-      messages: [{ role: 'user', content: prompt }],
-    });
+    const claude = (client ||= new Anthropic({ timeout: 90_000, maxRetries: 2 }));
+    const r = await away(() =>
+      claude.beta.messages.parse({
+        model: env.aiModel,
+        max_tokens: 16000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: { effort, format: betaZodOutputFormat(schema) },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    );
     countAi(r.usage);
     return r.stop_reason === 'end_turn' ? r.parsed_output : null;
   } catch (e) {

@@ -209,10 +209,19 @@ The website form of each workspace is at `/f/<form key>`. It can be shown in a f
 ## Running it for real
 
 1. Set `APP_URL` (https), `APP_SECRET`, `MONGODB_URI`, the SMTP settings, `MAIL_FROM`, `SUPPORT_EMAIL`, the payment keys and the company details. The server lists what is missing when it starts. Have a lawyer check Privacy and Terms.
-2. Run `pnpm install`, `npm run build` and `npm start` behind a proxy that handles https. Set `TRUST_PROXY=on`. Any host that keeps one Node server running will do, such as Railway, Render, Fly.io or your own server.
+2. Run `pnpm install`, `npm run build` and `npm start` behind a proxy that handles https. Set `TRUST_PROXY=on`. Any host that keeps one Node server running will do, such as Railway, Render, Fly.io or your own server. For Vercel, see below.
 3. Switch on backups in Atlas, and keep `APP_SECRET` somewhere safe. Without it, connected accounts cannot be read.
 
-Run one process only. Automations, limits and live updates live in that process. **That rules out Vercel and other serverless hosting**, where a server is started for each request and stopped again.
+One server that is always on keeps the database for itself. Servers that share a database take turns instead: that is how Leadyard runs on Vercel, see `server/share.ts`. Once a database was used from Vercel, every other server that opens it takes turns too, so you can still run Leadyard on your own computer.
+
+### On Vercel
+
+1. In MongoDB Atlas, under **Network Access**, allow `0.0.0.0/0`. Vercel has no fixed address, so the long password in `MONGODB_URI` is what protects the database.
+2. In the Vercel project, under **Settings**, **Environment Variables**, set `MONGODB_URI`, `APP_SECRET` (the same as before if the database already has accounts in it), `ADMIN_EMAILS`, the SMTP settings with port 587 or 465, and the keys from `.env.example` that you have. `PORT`, `DATA_DIR` and `TRUST_PROXY` are not needed. With a domain of your own, set `APP_URL` to it.
+3. Deploy, then open `/healthz`. It says `"database":"connected"`, or what is missing.
+4. Automations, incoming email and renewals run while somebody uses Leadyard, and once a day by themselves. To have them run all the time, let a service such as cron-job.org open `/api/cron` every minute. On Vercel Pro you can change the schedule in `vercel.json` to `* * * * *` instead.
+
+Choose the function region that is closest to your Atlas cluster (**Settings**, **Functions**). Without SMTP, emails such as sign-up codes are only written to the Vercel log. A change made by hand on the Atlas website is seen when a new server starts.
 
 ### On Render
 

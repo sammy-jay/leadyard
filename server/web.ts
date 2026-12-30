@@ -1,8 +1,19 @@
 // The made-up workspace that the landing page shows.
 import { execFile } from 'node:child_process';
+import fs from 'node:fs';
 import { Hono } from 'hono';
+import { VERCEL } from './env.ts';
+import { demoEnv } from './demoenv.mjs';
 
 let demo: { at: number; data: Promise<string> } | null = null;
+/** On Vercel it was made with the build. Its times are moved along, so it never looks old. */
+let made = '';
+function early() {
+  const f = '.demo/demo.json';
+  made ||= fs.readFileSync(/* turbopackIgnore: true */ f, 'utf8');
+  const past = Date.now() - JSON.parse(made).made;
+  return JSON.stringify(JSON.parse(made, (_, v) => (typeof v === 'number' && v > 1.5e12 && v < 2.5e12 ? v + past : v)));
+}
 /** Built by a separate process and kept for an hour, so its dates stay recent. */
 function build() {
   const old = demo;
@@ -12,16 +23,7 @@ function build() {
       process.execPath,
       ['server/demo.ts'],
       {
-        env: {
-          ...process.env,
-          MONGODB_URI: 'off',
-          LEADYARD_SAMPLE: 'on',
-          AI: 'off',
-          SMTP_URL: '',
-          SMTP_HOST: '',
-          APP_SECRET: 'demo',
-          NODE_ENV: 'test',
-        },
+        env: demoEnv,
         maxBuffer: 2e7,
         timeout: 3e4,
       },
@@ -37,7 +39,7 @@ function build() {
 }
 export const web = new Hono();
 web.get('/api/demo', async (c) =>
-  c.body(await build(), 200, {
+  c.body(VERCEL ? early() : await build(), 200, {
     'content-type': 'application/json',
     'cache-control': 'public, max-age=600',
   }),

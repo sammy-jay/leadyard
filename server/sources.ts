@@ -4,6 +4,7 @@ import { env } from './env.ts';
 import { hunterCompanies, hunterEmail, hunterPeople } from './hunter.ts';
 import { places as overture } from './overture.ts';
 import { api, safeFetch } from './http.ts';
+import { later, together } from './turns.ts';
 import { CITY, SECT, TYPES, fits } from '../shared/leads.ts';
 import { KINDS, PLACES } from '../shared/places.ts';
 import type { Filters, Row } from '../shared/leads.ts';
@@ -498,7 +499,7 @@ export async function findLive(ws: string, type: string, f: Filters, o: Ask = {}
     name = list([f.ind?.in[0] || 'Beauty', ...(f.plat?.in || [])]) + (f.city?.in[0] ? ' in ' + f.city.in[0] : '');
   }
   const { ids, fresh } = keep(ws, rows);
-  if (fresh.length) checkSites(ws, fresh).catch(() => {});
+  if (fresh.length) later('Checking websites', () => checkSites(ws, fresh));
   return { ids, fresh, total: Math.max(total, skip + ids.length), from, name };
 }
 /** Asks the paid source for a person's address or number once the customer has paid to see it. Returns null when there is none. */
@@ -597,8 +598,8 @@ export async function checkSites(ws: string, ids: string[]) {
     .filter(Boolean)
     .slice(0, 60) as Row[];
   if (!q.length) return;
-  await Promise.all(
-    Array.from({ length: 8 }, async () => {
+  await together(
+    Array.from({ length: 8 }, () => async () => {
       for (let p = q.shift(); p; p = q.shift()) {
         const s = await readSite(p.url),
           d = JSON.parse(p.data),
@@ -641,8 +642,8 @@ export async function scan(ws: string, text: string): Promise<{ ids: string[]; n
     ),
   ].slice(0, 12);
   const ids: string[] = [];
-  await Promise.all(
-    hosts.map(async (h) => {
+  await together(
+    hosts.map((h) => async () => {
       const rows: Found[] = [],
         add = (email: string, phone: string, page: string) => {
           const u = email.split('@')[0],

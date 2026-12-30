@@ -44,8 +44,16 @@ export const priceList = () =>
   ) as PriceList;
 export const facts = (): Site => ({ ...company(), prices: priceList() });
 /** The address people use, without a slash at the end. */
-export const address = () =>
-  (e('APP_URL') || e('RENDER_EXTERNAL_URL') || `http://localhost:${e('PORT') || 3000}`).replace(/\/$/, '');
+export function address() {
+  const host = e('VERCEL_PROJECT_PRODUCTION_URL') || process.env.ON_VERCEL_HOST || e('VERCEL_URL'),
+    online = e('RENDER_EXTERNAL_URL') || (host && 'https://' + host),
+    own = e('APP_URL');
+  // An address of your own computer, copied along with the other settings, is of no use on the internet.
+  return ((online && /\/\/(localhost|127\.)/.test(own) ? '' : own) || online || `http://localhost:${e('PORT') || 3000}`).replace(
+    /\/$/,
+    '',
+  );
+}
 
 /** The name in a MongoDB address. Without one the driver says "test", which is nobody's intention. */
 export const dbName = (uri: string) => decodeURIComponent(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]+)/.exec(uri)?.[1] || 'leadyard');

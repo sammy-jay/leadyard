@@ -449,12 +449,14 @@ export class App extends React.Component<AppProps, State> {
     this.events?.close();
     location.assign('/');
   }
-  listen() {
+  /** `lost`: news may have been missed, so everything is loaded again. */
+  listen(lost = false) {
     this.events?.close();
-    let lost = false;
+    let polls = false;
     const es = (this.events = new EventSource('/api/app/events'));
     es.onmessage = (m) => {
       const d = JSON.parse(m.data);
+      if (d.polls) polls = true;
       if (d.toast) this.say(d.toast);
       if (d.slices?.length) this.refresh(d.slices);
       if (lost) {
@@ -477,7 +479,14 @@ export class App extends React.Component<AppProps, State> {
       }
     };
     es.onerror = () => {
-      lost = true;
+      // On Vercel every answer ends at once, and the browser asks again by itself for what is new.
+      if (!polls) lost = true;
+      if (es.readyState === EventSource.CLOSED) setTimeout(() => this.events === es && this.listen(true), 10000);
+    };
+    document.onvisibilitychange = () => {
+      if (!polls || this.events !== es) return;
+      if (document.hidden) es.close();
+      else this.listen(true);
     };
   }
   /** Collects changed parts for a moment, then loads them together. */

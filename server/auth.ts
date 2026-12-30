@@ -6,7 +6,8 @@ import { HTTPException } from 'hono/http-exception';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { all, get, id, insert, run, tx } from './db.ts';
-import { env, PROD } from './env.ts';
+import { env, PROD, VERCEL } from './env.ts';
+import { sharing } from './turns.ts';
 import { checkPass, checkTotp, hashPass, seal, open, sha, token, totpSecret } from './crypto.ts';
 import * as google from './google.ts';
 import { systemMail, mailReady } from './mail.ts';
@@ -24,17 +25,19 @@ export async function body<T extends z.ZodType>(c: Context, s: T): Promise<z.inf
 }
 
 const hits = new Map<string, number[]>();
-/** At most `n` calls in `ms` for a key. Kept in memory, which is enough for a single process. */
+/** At most `n` calls in `ms` for a key. Kept in memory, or in the database when several servers have to agree. */
 export function limit(key: string, n: number, ms: number) {
   const now = Date.now(),
-    L = (hits.get(key) || []).filter((t) => t > now - ms);
+    old = sharing() ? JSON.parse(get('SELECT tries FROM limits WHERE id=?', key)?.tries || '[]') : hits.get(key) || [],
+    L = (old as number[]).filter((t) => t > now - ms);
   if (L.length >= n) fail('Too many tries. Wait a few minutes.', 429);
   L.push(now);
+  if (sharing()) return void run('INSERT OR REPLACE INTO limits(id,tries,until) VALUES(?,?,?)', key, JSON.stringify(L), now + ms);
   hits.set(key, L);
   if (hits.size > 20000) for (const [k, v] of hits) if (v[v.length - 1] < now - 36e5) hits.delete(k);
 }
 export const ip = (c: Context) =>
-  (process.env.TRUST_PROXY === 'on' && c.req.header('x-forwarded-for')?.split(',')[0].trim()) ||
+  ((VERCEL || process.env.TRUST_PROXY === 'on') && c.req.header('x-forwarded-for')?.split(',')[0].trim()) ||
   (c.env as { from?: string } | undefined)?.from ||
   'local';
 

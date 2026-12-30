@@ -3,10 +3,12 @@ import { subscribe } from 'node:diagnostics_channel';
 import { watch } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { app } from './app.ts';
-import { PROD, env, missing } from './env.ts';
-import { start } from './jobs.ts';
+import { PROD, VERCEL, env, missing } from './env.ts';
+import { due, start } from './jobs.ts';
 import { mailProblem, mailReady, sender } from './mail.ts';
+import { Busy, visit } from './share.ts';
 import { closeStore, onOutside, openStore } from './store.ts';
+import { settled, sharing } from './turns.ts';
 import { SLICES } from './slices.ts';
 import { emit } from './workspace.ts';
 import { all } from './db.ts';
@@ -14,6 +16,8 @@ import { all } from './db.ts';
 export interface Running {
   fetch: (req: Request) => Response | Promise<Response>;
   close: () => Promise<void>;
+  /** What is left to do once an answer is on its way. Only when several servers share the database. */
+  rest?: () => Promise<void>;
 }
 /** Kept outside the modules, because Next.js may load a module more than once. */
 const shared = globalThis as { leadyard?: Running; leadyardHears?: boolean };
@@ -29,6 +33,7 @@ export async function boot() {
   } catch (e) {
     console.error('\n' + (e as Error).message + '\n');
     await closeStore();
+    if (VERCEL) throw e;
     process.exit(1);
   }
   // An edit made in MongoDB itself shows up on open screens right away.
@@ -49,14 +54,38 @@ export async function boot() {
       headers[FROM] = socket.remoteAddress || '';
     });
   }
-  const stop = start();
+  const stop = VERCEL || (sharing() && !env.jobs) ? () => {} : start(),
+    answer = (req: Request) => app.fetch(req, { from: req.headers.get(FROM) || '' });
   shared.leadyard = {
-    fetch: (req) => app.fetch(req, { from: req.headers.get(FROM) || '' }),
+    fetch: async (req) => {
+      if (!sharing()) return answer(req);
+      const at = new URL(req.url).pathname,
+        looks = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) && (at.startsWith('/api/') || at === '/healthz');
+      try {
+        return await visit(!looks, async () => answer(req));
+      } catch (e) {
+        console.error(at + ':', (e as Error).message);
+        return Response.json(
+          { error: e instanceof Busy ? e.message : 'Leadyard cannot reach its database right now. Try again in a minute.' },
+          { status: 503 },
+        );
+      }
+    },
+    ...(sharing()
+      ? {
+          rest: async () => {
+            await settled();
+            if (env.jobs) await due().catch((e) => console.error('Background job:', e));
+            await settled();
+          },
+        }
+      : {}),
     close: async () => {
       stop();
       await closeStore();
     },
   };
+  if (VERCEL) return;
   if (PROD) for (const m of missing()) console.warn('Not set: ' + m);
   if (mailReady)
     void mailProblem().then((bad) =>

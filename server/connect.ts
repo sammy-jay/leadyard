@@ -3,6 +3,7 @@ import { ImapFlow } from 'imapflow';
 import { clock, insert, run } from './db.ts';
 import { env } from './env.ts';
 import { api, publicHost, safeFetch } from './http.ts';
+import { away } from './turns.ts';
 import { seal, token } from './crypto.ts';
 import { transport } from './channels.ts';
 import { emit, patchSettings } from './workspace.ts';
@@ -44,7 +45,8 @@ export async function connectLive(ws: string, app: string, c: Row): Promise<void
     await publicHost(cfg.host);
     await publicHost(cfg.imap);
     try {
-      await (await transport(ws, cfg)).verify();
+      const t = await transport(ws, cfg);
+      await away(() => t.verify());
     } catch (e) {
       throw new Error('Sending did not work: ' + (e instanceof Error ? e.message : e));
     }
@@ -58,8 +60,10 @@ export async function connectLive(ws: string, app: string, c: Row): Promise<void
     });
     im.on('error', () => {});
     try {
-      await im.connect();
-      await im.logout();
+      await away(async () => {
+        await im.connect();
+        await im.logout();
+      });
     } catch (e) {
       throw new Error('Reading replies did not work: ' + (e instanceof Error ? e.message : e));
     }

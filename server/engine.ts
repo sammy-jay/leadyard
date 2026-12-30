@@ -1,6 +1,7 @@
 // Runs automations. A run is one lead moving through one automation; it sleeps in the database between steps.
 import { all, clock, get, id, insert, run, tx } from './db.ts';
 import { safeFetch } from './http.ts';
+import { claim, together, unclaim } from './turns.ts';
 import { isInterested, readFor, research as aiResearch, writeFor } from './ai.ts';
 import { CannotSend, WINDOW, call, ownerName, render, send } from './channels.ts';
 import { addRow, freeSlots, offerText } from './google.ts';
@@ -53,7 +54,6 @@ const hit = (a: string, node: string) =>
 export const problems = (a: Auto) =>
   issuesOf(a.graph, connections(a.ws), (x) => APPS.find((q) => q[0] === x)![1], planOf(a.ws).calls);
 
-const busy = new Set<string>();
 /** Puts leads into an automation. Leads already in it are left alone. Returns how many joined. */
 export function enroll(a: Auto, pids: (string | null)[], o: { vars?: Row; again?: boolean; from?: string } = {}): number {
   const start = a.graph.nodes.find((n) => K[n.k].g === 0),
@@ -432,8 +432,7 @@ export async function advance(rid: string): Promise<void> {
   if (ws && !paused(ws)) await working(ws, () => step(rid));
 }
 async function step(rid: string): Promise<void> {
-  if (busy.has(rid)) return;
-  busy.add(rid);
+  if (!claim('run:' + rid)) return;
   try {
     const r = get('SELECT * FROM runs WHERE id=?', rid);
     if (!r || !['active', 'waiting'].includes(r.status)) return;
@@ -516,7 +515,7 @@ async function step(rid: string): Promise<void> {
       save(r);
     }
   } finally {
-    busy.delete(rid);
+    unclaim('run:' + rid);
     const w = get('SELECT ws FROM runs WHERE id=?', rid);
     if (w) emit(w.ws, ['autos']);
   }
@@ -601,7 +600,7 @@ export function setLive(a: Auto, on: boolean) {
 }
 let ticking = false;
 /** One pass over everything that is due. Called every few seconds, and directly by tests. */
-export async function tick() {
+export async function tick(end = Infinity) {
   if (ticking) return;
   ticking = true;
   try {
@@ -642,9 +641,10 @@ export async function tick() {
       "SELECT r.id FROM runs r JOIN autos a ON a.id=r.auto JOIN workspaces w ON w.id=a.ws WHERE a.live=1 AND w.paused IS NULL AND r.status IN ('waiting','active') AND r.wake<=? ORDER BY r.wake LIMIT 200",
       now,
     ).map((x) => x.id);
-    await Promise.all(
-      Array.from({ length: 6 }, async () => {
-        for (let i = due.shift(); i; i = due.shift()) await advance(i).catch((e) => console.error('Run failed:', e));
+    const next = () => (Date.now() < end ? due.shift() : undefined);
+    await together(
+      Array.from({ length: Math.min(6, due.length) }, () => async () => {
+        for (let i = next(); i; i = next()) await advance(i).catch((e) => console.error('Run failed:', e));
       }),
     );
   } finally {

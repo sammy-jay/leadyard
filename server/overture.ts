@@ -5,6 +5,8 @@ import { totalmem } from 'node:os';
 import path from 'node:path';
 import type { DuckDBConnection } from '@duckdb/node-api';
 import { DATA_DIR } from './env.ts';
+import { keepFile, keptFile } from './share.ts';
+import { away, later } from './turns.ts';
 import { OVERTURE, PLACES } from '../shared/places.ts';
 
 /** A third of the memory this server may use, so a small one keeps enough for everything else. */
@@ -39,6 +41,7 @@ const duck = () =>
       db = await DuckDBInstance.create(':memory:', {
         memory_limit: MEMORY + 'MB',
         threads: MEMORY < 512 ? '2' : '4',
+        home_directory: DIR,
         extension_directory: path.join(DIR, 'engine'),
         temp_directory: path.join(DIR, 'tmp'),
       });
@@ -100,6 +103,7 @@ async function download(city: string) {
       AND confidence>=0.5 AND coalesce(operating_status,'open')='open' AND names.primary IS NOT NULL
   ) TO ${text(part)} (FORMAT parquet)`);
   fs.renameSync(part, file(city));
+  await keepFile(slug(city), fs.readFileSync(file(city)));
 }
 function fetchCity(city: string) {
   let p = coming.get(city);
@@ -112,9 +116,17 @@ function fetchCity(city: string) {
 }
 /** Makes sure a city is here. An older copy is used right away and replaced in the background. */
 async function ready(city: string) {
-  const old = age(city);
-  if (old === Infinity) await fetchCity(city);
-  else if (old > FRESH) void fetchCity(city).catch((e) => console.error('Overture Maps:', e.message));
+  if (age(city) === Infinity) {
+    // Another server may have downloaded it already.
+    const f = await keptFile(slug(city));
+    if (!f) return fetchCity(city);
+    fs.mkdirSync(DIR, { recursive: true });
+    const part = file(city) + '.' + process.hrtime.bigint();
+    fs.writeFileSync(part, f.data);
+    fs.utimesSync(part, new Date(), new Date(f.at));
+    fs.renameSync(part, file(city));
+  }
+  if (age(city) > FRESH) later('Overture Maps', () => away(() => fetchCity(city)));
 }
 const pretty = (s: string | null) => {
   const t = (s || 'Business').replace(/_/g, ' ');
@@ -122,8 +134,7 @@ const pretty = (s: string | null) => {
 };
 const like = (p: string) => new RegExp('^' + p.replace(/%/g, '.*') + '$');
 const TESTS = Object.entries(OVERTURE).map(([k, L]) => [k, L.map(like)] as const);
-/** The businesses that match, the ones that are easiest to reach first, and how many there are in all. */
-export async function places(q: {
+interface Ask {
   kinds: string[];
   cities: string[];
   /** Used when no kind is known: looked for in the name and the kind of business. */
@@ -132,7 +143,8 @@ export async function places(q: {
   web?: boolean;
   skip?: number;
   most: number;
-}): Promise<{ rows: Place[]; total: number }> {
+}
+async function look(q: Ask): Promise<{ rows: Place[]; total: number }> {
   for (const c of q.cities) await ready(c);
   const words = (q.word || '')
       .toLowerCase()
@@ -177,3 +189,5 @@ export async function places(q: {
     })),
   };
 }
+/** The businesses that match, the ones that are easiest to reach first, and how many there are in all. */
+export const places = (q: Ask) => away(() => look(q));

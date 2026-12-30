@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import { all, clock, get, id, insert, run } from './db.ts';
 import { env } from './env.ts';
 import { api } from './http.ts';
+import { alone, away, sharing } from './turns.ts';
 import { open } from './crypto.ts';
 import { accessToken } from './google.ts';
 import { isRemoved } from './removed.ts';
@@ -109,15 +110,17 @@ async function sendEmail(
     .replace(/\n/g, '<br>');
   html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5">${html}<p style="font-size:12px;color:#666">${esc(foot)} <a href="${off}" style="color:#666">Unsubscribe</a></p>${s.cfg.track ? `<img src="${env.url}/o/${link('open')}.gif" width="1" height="1" alt="">` : ''}</div>`;
   const t = await transport(ws, cfg),
-    m = await t.sendMail({
-      from: { name: s.biz || cfg.user, address: cfg.from || cfg.user },
-      to,
-      subject,
-      text: `${text}\n\n${foot}\nUnsubscribe: ${off}`,
-      html,
-      headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      ...(reply ? { inReplyTo: reply, references: reply } : {}),
-    });
+    m = await away(() =>
+      t.sendMail({
+        from: { name: s.biz || cfg.user, address: cfg.from || cfg.user },
+        to,
+        subject,
+        text: `${text}\n\n${foot}\nUnsubscribe: ${off}`,
+        html,
+        headers: { 'List-Unsubscribe': `<${off}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+        ...(reply ? { inReplyTo: reply, references: reply } : {}),
+      }),
+    );
   return m.messageId;
 }
 
@@ -145,6 +148,7 @@ export function findConv(ws: string, ch: string, pid: string | null | undefined,
 /** One delivery at a time per workspace, so messages sent together cannot slip past a daily limit. */
 const queue = new Map<string, Promise<unknown>>();
 function turn<T>(ws: string, fn: () => Promise<T>): Promise<T> {
+  if (sharing()) return alone('send:' + ws, fn);
   const mine = (queue.get(ws) || Promise.resolve()).then(fn),
     quiet = mine.catch(() => {});
   queue.set(ws, quiet);

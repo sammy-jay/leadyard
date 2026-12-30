@@ -4,7 +4,8 @@ import type { SendMailOptions } from 'nodemailer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, clock, id, insert, run } from './db.ts';
-import { DATA_DIR, env, site } from './env.ts';
+import { DATA_DIR, VERCEL, env, site } from './env.ts';
+import { away } from './turns.ts';
 
 const { url, host, port, user, pass } = env.smtp;
 export const mailReady = !!(url || host);
@@ -88,7 +89,7 @@ export async function systemMail(to: string, subject: string, text: string, o: E
   };
   if (transport)
     try {
-      await transport.sendMail(mail);
+      await away(() => transport.sendMail(mail));
       return true;
     } catch (e) {
       const later = !o.now && !final(e);
@@ -97,6 +98,8 @@ export async function systemMail(to: string, subject: string, text: string, o: E
         insert('mails', { id: id('e'), mail: JSON.stringify(mail), tries: 1, next_at: clock.now() + 6e4, created: clock.now() });
       return later;
     }
+  // Files do not last on Vercel. Its log does, and only the owner of the project can read it.
+  if (VERCEL) console.log(`Email is not set up, so this one was not sent.\nTo: ${to}\nSubject: ${subject}\n\n${mail.text}`);
   const dir = path.join(DATA_DIR, 'outbox');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
@@ -111,7 +114,7 @@ export async function resend() {
   if (!transport) return;
   for (const m of all('SELECT * FROM mails WHERE next_at<=? ORDER BY next_at LIMIT 50', clock.now()))
     try {
-      await transport.sendMail(JSON.parse(m.mail));
+      await away(() => transport.sendMail(JSON.parse(m.mail)));
       run('DELETE FROM mails WHERE id=?', m.id);
     } catch (e) {
       if (final(e) || m.tries >= WAIT.length) {
@@ -124,7 +127,7 @@ export async function resend() {
 export async function mailProblem(): Promise<string> {
   if (!transport) return 'Not set up: fill in SMTP_HOST, SMTP_USER and SMTP_PASS in .env.';
   try {
-    await transport.verify();
+    await away(() => transport.verify());
   } catch (e) {
     const code = (e as { code?: string }).code;
     return (

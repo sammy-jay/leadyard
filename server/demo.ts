@@ -18,6 +18,7 @@ const hidden = Object.fromEntries(
 );
 process.stdout.write(
   JSON.stringify({
+    made: Date.now(),
     ...s,
     server: {
       ...s.server,

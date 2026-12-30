@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { address, company, home, price } from './site.ts';
@@ -9,7 +10,14 @@ if (fs.existsSync('.env')) process.loadEnvFile('.env');
 const e = process.env;
 
 export const PROD = e.NODE_ENV === 'production';
-export const DATA_DIR = path.resolve(/* turbopackIgnore: true */ e.DATA_DIR || 'data');
+/** Vercel starts and stops servers as it needs them. */
+export const VERCEL = !!(process.env.ON_VERCEL || e.VERCEL);
+/** A preview or a server on somebody's own computer answers people, but leaves the background work to the real one. */
+const REAL = VERCEL ? (e.VERCEL_ENV || process.env.ON_VERCEL_ENV || 'production') === 'production' : true;
+/** There, only the folder for temporary files can be written to. */
+export const DATA_DIR = VERCEL
+  ? path.join(os.tmpdir(), 'leadyard')
+  : path.resolve(/* turbopackIgnore: true */ e.DATA_DIR || 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 /** Encrypts saved passwords and tokens. Generated once for local use; production must set its own. */
@@ -29,6 +37,9 @@ export const env = {
   /** Where everything is kept. Empty starts a MongoDB on this computer. "off" keeps nothing: only for tests and the sample. */
   mongo: (e.MONGODB_URI || '').trim(),
   mongoPort: Number(e.LOCAL_MONGO_PORT || 27027),
+  /** Several servers work on one database. Always so on Vercel. */
+  shared: e.MONGODB_URI !== 'off' && (VERCEL || e.SHARED_DATABASE === 'on'),
+  jobs: REAL && (VERCEL || e.SHARED_DATABASE === 'on' || !/\/\/(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(address())),
   /** Made-up leads, for the tests and the sample on the landing page. Never with a real database. */
   sampleLeads: e.LEADYARD_SAMPLE === 'on' && e.MONGODB_URI === 'off',
   /** Test connections record messages without delivering them. */

@@ -4,7 +4,9 @@ import { streamSSE } from 'hono/streaming';
 import { strToU8, zipSync } from 'fflate';
 import { z } from 'zod';
 import { all, clock, get, id, insert, run, tx } from './db.ts';
-import { env } from './env.ts';
+import { VERCEL, env } from './env.ts';
+import { later, together } from './turns.ts';
+import { toldSince } from './share.ts';
 import { sha, token } from './crypto.ts';
 import { assist, rewrite, shorten, validGraph } from './ai.ts';
 import { body, can, fail, invite, limit, nameOf, ownPages, signedIn } from './auth.ts';
@@ -68,6 +70,16 @@ app.get('/api/app/slices', (c) =>
   ),
 );
 app.get('/api/app/events', (c) => {
+  // On Vercel a connection cannot stay open for hours, so the browser asks again every few seconds. The number says how far it got.
+  if (VERCEL) {
+    const last = c.req.header('last-event-id'),
+      { n, news } = toldSince(c.get('ws'), Number(last ?? NaN)),
+      say = last === undefined ? [{ polls: true }] : news || [{ slices: [...Object.keys(SLICES), 'catalog'] }];
+    return c.body(`retry: 5000\nid: ${n}\n` + say.map((m) => 'data: ' + JSON.stringify(m) + '\n\n').join('') + '\n', 200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+    });
+  }
   const r = streamSSE(c, async (s) => {
     const q: string[] = [];
     let wake = () => {};
@@ -331,8 +343,8 @@ app.post('/api/app/pay', member, async (c) => {
   let stop: unknown = null;
   if (k === 'research') {
     const notes: string[] = [];
-    await Promise.all(
-      Array.from({ length: 5 }, async () => {
+    await together(
+      Array.from({ length: 5 }, () => async () => {
         for (let p = q.shift(); p && !stop; p = q.shift())
           try {
             await researchLead(ws, prospect(ws, p)!, '', () => {
@@ -353,8 +365,8 @@ app.post('/api/app/pay', member, async (c) => {
       }
     if (!notes.length && stop) throw stop;
   } else {
-    await Promise.all(
-      Array.from({ length: 5 }, async () => {
+    await together(
+      Array.from({ length: 5 }, () => async () => {
         for (let p = q.shift(); p; p = q.shift())
           if (await lookup(prospect(ws, p)!, k).catch(() => null)) ok.push(p);
           else miss.push(p);
@@ -590,8 +602,8 @@ app.post('/api/app/import/check', member, async (c) => {
       s.samples && env.sampleLeads ? 1 : 0,
     ).map((x) => prospect(ws, x.id)!);
   let sites = 0;
-  const rows = await Promise.all(
-    given.map(async (g) => {
+  const rows = await together(
+    given.map((g) => async () => {
       if (g.email || g.phone) return { given: g.line, id: ownContact(ws, g), own: true };
       const nm = g.name.toLowerCase(),
         co = g.comp.toLowerCase(),
@@ -697,7 +709,7 @@ app.post('/api/app/import/fill', member, async (c) => {
       at: clock.now(),
     });
   });
-  await Promise.all(ids.map((p) => lookup(prospect(ws, p)!, 'email').catch(() => null)));
+  await together(ids.map((p) => () => lookup(prospect(ws, p)!, 'email').catch(() => null)));
   emit(ws, ['reveals', 'imports']);
   return c.json({ used: ids.length * PRICE.enrich, ...slices(ws, c.get('user'), ['reveals', 'credits', 'imports']) });
 });
@@ -767,7 +779,7 @@ app.post('/api/app/tasks/:id/:what{finish|skip}', member, async (c) => {
       a = auto(t.auto);
     if (r?.status === 'waiting' && a && !a.live) fail('Turn “' + a.name + '” on first, then approve this.');
     run('UPDATE tasks SET done=?, text=? WHERE id=?', clock.now(), text, t.id);
-    if (r?.status === 'waiting') void approve(t.run, text).catch((e) => console.error('Approve:', e));
+    if (r?.status === 'waiting') later('Approve', () => approve(t.run, text));
     status = r?.status === 'waiting' ? 'approved' : 'stopped';
   } else if (t.kind === 'Email' || t.kind === 'WhatsApp' || (t.kind === 'Approve' && t.prospect))
     status = (

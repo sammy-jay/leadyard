@@ -14,6 +14,8 @@ import { emit, hooks, patchSettings, prospect, settings, tzOf } from './workspac
 import { SLICES } from './slices.ts';
 import { dropUnconfirmed } from './auth.ts';
 import { down } from './store.ts';
+import { away, claim, sharing, together, turn, unclaim } from './turns.ts';
+import { fresh } from './share.ts';
 import { working } from './usage.ts';
 import { resend } from './mail.ts';
 import { fits, plural, scoreOf, SIGTXT } from '../shared/leads.ts';
@@ -34,14 +36,13 @@ export const freshText = (t: string) => {
   return (end.length ? L.slice(0, Math.min(...end)) : L).join('\n').trim() || t.trim();
 };
 
-const polling = new Set<string>();
 /** Reads new mail in one mailbox. Only messages from saved leads are kept. Everything else is ignored. */
 export async function pollMail(ws: string) {
   const c = get("SELECT * FROM conns WHERE ws=? AND app='gm' AND mode='live'", ws);
-  if (!c || polling.has(ws)) return;
+  if (!c) return;
   const cfg = open(c.config);
   if (!cfg.imap && !cfg.refresh) return;
-  polling.add(ws);
+  if (!claim('mail:' + ws)) return;
   let im: ImapFlow | undefined;
   try {
     im = new ImapFlow({
@@ -54,25 +55,30 @@ export async function pollMail(ws: string) {
       socketTimeout: 60000,
     });
     im.on('error', () => {});
-    await im.connect();
-    const lock = await im.getMailboxLock('INBOX');
+    const box_ = im;
+    const lock = await away(async () => {
+      await box_.connect();
+      return box_.getMailboxLock('INBOX');
+    });
     try {
       const box = im.mailbox as { uidNext: number; uidValidity: bigint },
         valid = String(box.uidValidity),
         from = cfg.valid === valid ? cfg.uid : box.uidNext,
         got: { uid: number; from: string }[] = [];
       if (from < box.uidNext)
-        for await (const m of im.fetch(from + ':*', { uid: true, envelope: true }, { uid: true })) {
-          const a = m.envelope?.from?.[0]?.address;
-          if (m.uid >= from && a) got.push({ uid: m.uid, from: a });
-        }
+        await away(async () => {
+          for await (const m of box_.fetch(from + ':*', { uid: true, envelope: true }, { uid: true })) {
+            const a = m.envelope?.from?.[0]?.address;
+            if (m.uid >= from && a) got.push({ uid: m.uid, from: a });
+          }
+        });
       for (const g of got) {
         if (
           !whose(ws, 'Email', g.from) &&
           !get("SELECT 1 FROM convs WHERE ws=? AND ch='Email' AND lower(addr)=lower(?)", ws, g.from)
         )
           continue;
-        const f = await im.fetchOne(String(g.uid), { source: true }, { uid: true });
+        const f = await away(() => box_.fetchOne(String(g.uid), { source: true }, { uid: true }));
         if (!f || !f.source) continue;
         const p = await simpleParser(f.source);
         if (/auto-(replied|generated)/i.test(String(p.headers.get('auto-submitted') || ''))) continue;
@@ -95,7 +101,7 @@ export async function pollMail(ws: string) {
     } finally {
       lock.release();
     }
-    await im.logout();
+    await away(() => box_.logout());
     if (c.error) emit(ws, ['conn']);
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e);
@@ -106,7 +112,7 @@ export async function pollMail(ws: string) {
     }
     im?.close();
   } finally {
-    polling.delete(ws);
+    unclaim('mail:' + ws);
   }
 }
 
@@ -201,41 +207,95 @@ export async function day(ws: string) {
     }
   }
 }
+/** Everything that has to happen by itself: how often, and what for. `need` only looks, so that nothing is done for nothing. */
+const JOBS: { name: string; ms: number; need?: () => unknown; run: (end?: number) => Promise<unknown> }[] = [
+  {
+    name: 'tick',
+    ms: 4000,
+    need: () =>
+      get(
+        `SELECT 1 FROM autos a JOIN workspaces w ON w.id=a.ws WHERE a.live=1 AND w.paused IS NULL AND (a.tick_at<=?1
+           OR EXISTS(SELECT 1 FROM runs r WHERE r.auto=a.id AND r.status IN ('waiting','active') AND r.wake<=?1))`,
+        clock.now(),
+      ),
+    run: tick,
+  },
+  { name: 'minute', ms: 60e3, run: () => each(minute) },
+  {
+    name: 'mail',
+    ms: 60e3,
+    need: () => get("SELECT 1 FROM conns WHERE app='gm' AND mode='live'"),
+    run: () =>
+      together(
+        all(
+          "SELECT c.ws FROM conns c JOIN workspaces w ON w.id=c.ws WHERE c.app='gm' AND c.mode='live' AND w.paused IS NULL",
+        ).map((x) => () => pollMail(x.ws).catch(() => {})),
+      ),
+  },
+  { name: 'resend', ms: 60e3, need: () => get('SELECT 1 FROM mails WHERE next_at<=?', clock.now()), run: resend },
+  { name: 'sweep', ms: 300e3, need: () => get("SELECT 1 FROM payments WHERE status='pending'"), run: sweep },
+  { name: 'renew', ms: 300e3, need: () => get("SELECT 1 FROM workspaces WHERE plan<>'free'"), run: renew },
+  {
+    name: 'clean',
+    ms: 36e5,
+    run: async () => {
+      run('DELETE FROM tokens WHERE exp<?', Date.now());
+      run('DELETE FROM sessions WHERE seen<?', Date.now() - 40 * 864e5);
+      run('DELETE FROM limits WHERE until<?', Date.now());
+      run("DELETE FROM claims WHERE until<? AND id NOT LIKE 'job:%'", Date.now());
+      dropUnconfirmed(Date.now() - 7 * 864e5);
+    },
+  },
+];
+const each = async (f: (ws: string) => Promise<void>) => {
+  for (const w of all('SELECT id FROM workspaces WHERE paused IS NULL'))
+    await working(w.id, () => f(w.id)).catch((e) => console.error('Background job:', e));
+};
+const waits = (name: string) => get('SELECT 1 FROM claims WHERE id=? AND until>?', name, Date.now());
+let again = 0;
+/** Does what is due, once, whichever server gets there first. For when several share the database. */
+export async function due() {
+  if (!sharing() || Date.now() < again) return;
+  again = Date.now() + 3000;
+  const L = JOBS.filter((j) => !waits('job:' + j.name) && (!j.need || j.need())),
+    // Vercel stops a request after five minutes. What is left then is for the next time.
+    end = Date.now() + 200e3;
+  if (!L.length || waits('jobs') || !(await turn(async () => claim('jobs', 330e3)))) return;
+  try {
+    for (const j of L)
+      if (Date.now() < end && (await turn(async () => claim('job:' + j.name, j.ms))))
+        await turn(() => j.run(end)).catch((e) => console.error('Background job:', e));
+  } finally {
+    await turn(async () => unclaim('jobs'));
+  }
+}
+/** Keeps doing the work for as long as this server runs. */
 export function start() {
-  const every = (ms: number, f: () => Promise<unknown>) => {
+  if (sharing()) {
     let on = false;
-    return setInterval(() => {
-      if (on || down()) return; // Never send anything we could not write down.
+    const t = setInterval(() => {
+      if (on) return;
       on = true;
-      f()
+      fresh()
+        .then(due)
         .catch((e) => console.error('Background job:', e))
         .finally(() => {
           on = false;
         });
-    }, ms);
-  };
-  const each = async (f: (ws: string) => Promise<void>) => {
-    for (const w of all('SELECT id FROM workspaces WHERE paused IS NULL'))
-      await working(w.id, () => f(w.id)).catch((e) => console.error('Background job:', e));
-  };
-  const T = [
-    every(4000, tick),
-    every(60e3, () => each(minute)),
-    every(60e3, async () => {
-      await Promise.all(
-        all(
-          "SELECT c.ws FROM conns c JOIN workspaces w ON w.id=c.ws WHERE c.app='gm' AND c.mode='live' AND w.paused IS NULL",
-        ).map((x) => pollMail(x.ws).catch(() => {})),
-      );
-    }),
-    every(60e3, resend),
-    every(300e3, sweep),
-    every(300e3, renew),
-    every(36e5, async () => {
-      run('DELETE FROM tokens WHERE exp<?', Date.now());
-      run('DELETE FROM sessions WHERE seen<?', Date.now() - 40 * 864e5);
-      dropUnconfirmed(Date.now() - 7 * 864e5);
-    }),
-  ];
+    }, 4000);
+    return () => clearInterval(t);
+  }
+  const T = JOBS.map((j) => {
+    let on = false;
+    return setInterval(() => {
+      if (on || down()) return; // Never send anything we could not write down.
+      on = true;
+      j.run()
+        .catch((e) => console.error('Background job:', e))
+        .finally(() => {
+          on = false;
+        });
+    }, j.ms);
+  });
   return () => T.forEach(clearInterval);
 }

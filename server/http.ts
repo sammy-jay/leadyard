@@ -1,6 +1,7 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { env } from './env.ts';
+import { away } from './turns.ts';
 
 const isPrivate = (ip: string): boolean => {
   if (net.isIPv6(ip)) {
@@ -31,10 +32,9 @@ async function guard(u: URL) {
   if (!ips.length || ips.some(isPrivate)) throw new Error('That address is not public');
 }
 /** fetch for addresses that users typed or that we found online: public hosts only, size and time limited. */
-export async function safeFetch(
-  url: string,
-  o: RequestInit & { ms?: number; max?: number } = {},
-): Promise<{ status: number; url: string; text: string }> {
+export const safeFetch = (url: string, o: Ask = {}) => away(() => publicFetch(url, o));
+type Ask = RequestInit & { ms?: number; max?: number };
+async function publicFetch(url: string, o: Ask): Promise<{ status: number; url: string; text: string }> {
   let u = new URL(url);
   const signal = AbortSignal.timeout(o.ms || 12000);
   for (let i = 0; i < 5; i++) {
@@ -63,10 +63,9 @@ export async function safeFetch(
   throw new Error('Too many redirects');
 }
 /** fetch for provider APIs: JSON in, JSON out, and a readable error when it fails. */
-export async function api<T = any>(
-  url: string,
-  o: { method?: string; headers?: Record<string, string>; body?: unknown; form?: Record<string, string>; ms?: number } = {},
-): Promise<T> {
+export const api = <T = any>(url: string, o: Call = {}) => away(() => ask<T>(url, o));
+type Call = { method?: string; headers?: Record<string, string>; body?: unknown; form?: Record<string, string>; ms?: number };
+async function ask<T>(url: string, o: Call): Promise<T> {
   const r = await fetch(url, {
     method: o.method || (o.body || o.form ? 'POST' : 'GET'),
     signal: AbortSignal.timeout(o.ms || 20000),
@@ -92,4 +91,4 @@ export async function api<T = any>(
   return j as T;
 }
 /** The same rule for mail servers that people type in. */
-export const publicHost = (host: string) => guard(new URL('https://' + host));
+export const publicHost = (host: string) => away(() => guard(new URL('https://' + host)));

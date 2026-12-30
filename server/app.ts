@@ -37,6 +37,8 @@ app.use(async (c, next) => {
   await next();
   if (changes && !(await saved())) c.res = c.json({ error: LATE }, 503);
 });
+/** Opened by Vercel once a day, and by any service that opens an address every minute. handler.ts then does what is due. */
+app.get('/api/cron', (c) => c.json({ ok: true }));
 app.get('/healthz', (c) => c.json({ ok: !down(), database: down() ? 'unreachable' : 'connected' }, down() ? 503 : 200));
 app.route('/', auth);
 app.route('/', support);

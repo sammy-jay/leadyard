@@ -111,7 +111,15 @@ export function listen(ws: string, fn: Listener) {
     if (!s.size) listeners.delete(ws);
   };
 }
-export const emit = (ws: string, slices: string[], toast?: string) => listeners.get(ws)?.forEach((f) => f({ slices, toast }));
+export const tell = (ws: string, slices: string[], toast?: string) => listeners.get(ws)?.forEach((f) => f({ slices, toast }));
+type Told = { ws: string; slices: string[]; toast?: string };
+let pass: ((m: Told) => void) | null = null;
+/** With several servers, the news travels along with the change it is about: see share.ts. */
+export const onEmit = (f: typeof pass) => {
+  pass = f;
+};
+export const emit = (ws: string, slices: string[], toast?: string) =>
+  pass ? pass({ ws, slices, ...(toast ? { toast } : {}) }) : tell(ws, slices, toast);
 
 /** Hooks filled in by modules that would otherwise import this one in a circle. */
 export const hooks: {

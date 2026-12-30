@@ -3,6 +3,7 @@
 import { all, clock, get, insert, run, tx } from './db.ts';
 import { env } from './env.ts';
 import { api } from './http.ts';
+import { claim, later, unclaim } from './turns.ts';
 import { open, seal, token } from './crypto.ts';
 import { owner } from './alerts.ts';
 import { addCredits, emit, hooks, patchSettings } from './workspace.ts';
@@ -219,28 +220,27 @@ export async function confirm(ref: string): Promise<boolean> {
   }
   return true;
 }
-const charging = new Set<string>();
 /** Buys the smallest pack again when the balance drops below 100 and the customer switched this on. */
 hooks.topup = (ws) => {
   if (
-    charging.has(ws) ||
     !savedCard(ws) ||
     get("SELECT 1 FROM payments WHERE ws=? AND status='pending' AND ref LIKE 'lyauto%' AND at>?", ws, clock.now() - 36e5)
   )
     return;
-  charging.add(ws);
-  chargeCard(ws, { n: env.packs[0] }, 'lyauto')
-    .then((ok) => {
-      if (!ok) throw new Error('The card was declined');
-    })
-    .catch((e) => {
+  if (!claim('charge:' + ws)) return;
+  later('Automatic top-up', async () => {
+    try {
+      if (!(await chargeCard(ws, { n: env.packs[0] }, 'lyauto'))) throw new Error('The card was declined');
+    } catch (e) {
       patchSettings(ws, (s) => {
         s.topup = false;
       });
       emit(ws, ['settings']);
-      hooks.alert(ws, 4, 'Automatic top-up failed', 'It has been switched off. ' + e.message);
-    })
-    .finally(() => charging.delete(ws));
+      hooks.alert(ws, 4, 'Automatic top-up failed', 'It has been switched off. ' + (e as Error).message);
+    } finally {
+      unclaim('charge:' + ws);
+    }
+  });
 };
 /** Catches payments whose confirmation we missed. */
 export async function sweep() {
